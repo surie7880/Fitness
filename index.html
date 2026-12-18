@@ -1,0 +1,980 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>운동 · 다이어트 기록</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f1f4fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a1020" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="운동·다이어트">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f1f4fa;--card:#fff;--text:#0f1b33;--sub:rgba(20,35,70,.6);--line:rgba(20,40,90,.12);
+  --fill:rgba(40,70,140,.08);--seg-on:#fff;
+  --primary:#25409a;--g1:#1d3a8c;--g2:#3d6fd6;--t1:#17306e;--t2:#2f5bc0;
+  --walk:#10a894;--run:#5b6cf0;--danger:#e5383b;
+  --glass:rgba(255,255,255,.7);--glass-edge:rgba(255,255,255,.85);--glass-hi:rgba(255,255,255,.95);
+  --bar-bg:rgba(241,244,250,.78);
+  --shadow:0 10px 32px rgba(15,30,90,.16);
+  --card-shadow:0 6px 22px rgba(29,58,140,.10),0 1px 2px rgba(15,30,70,.05);
+  --glow1:rgba(61,111,214,.28);--glow2:rgba(120,150,230,.22);
+  --r-card:26px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0a1020;--card:#131b30;--text:#eaf0ff;--sub:rgba(220,230,255,.6);--line:rgba(180,200,255,.12);
+  --fill:rgba(140,170,255,.1);--seg-on:rgba(255,255,255,.16);
+  --primary:#7ea6ff;--g1:#2f5fd6;--g2:#5b8cf0;--t1:#8db1ff;--t2:#b9d0ff;
+  --walk:#2dd4bf;--run:#9aa6ff;--danger:#ff5a5f;
+  --glass:rgba(20,30,55,.62);--glass-edge:rgba(255,255,255,.18);--glass-hi:rgba(255,255,255,.16);
+  --bar-bg:rgba(10,16,32,.7);
+  --shadow:0 10px 32px rgba(0,0,0,.6);
+  --card-shadow:none;
+  --glow1:rgba(60,110,230,.28);--glow2:rgba(110,140,255,.16);
+}}
+/* 투명도 줄이기 / 대비 높이기 설정을 존중 */
+@media (prefers-reduced-transparency:reduce){:root{--glass:var(--card);--bar-bg:var(--bg)}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass:var(--card);--bar-bg:var(--bg)}}
+@media (prefers-contrast:more){:root{--line:rgba(60,60,67,.5);--sub:rgba(60,60,67,.85)}}
+@media (prefers-contrast:more) and (prefers-color-scheme:dark){:root{--line:rgba(235,235,245,.5);--sub:rgba(235,235,245,.85)}}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;line-height:1.45;-webkit-font-smoothing:antialiased;touch-action:pan-x pan-y}
+body::before{content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(130% 55% at 0% -5%,var(--glow1),transparent 60%),radial-gradient(90% 45% at 100% 0%,var(--glow2),transparent 55%)}
+
+/* 상단: 큰 제목 + 스크롤하면 나타나는 유리 바 (아래쪽 경계는 부드럽게 사라짐) */
+.navbar{position:fixed;top:0;left:0;right:0;height:calc(44px + env(safe-area-inset-top));padding-top:env(safe-area-inset-top);display:flex;align-items:center;justify-content:center;z-index:9;pointer-events:none}
+.navbar::before{content:'';position:absolute;left:0;right:0;top:0;bottom:-18px;background:var(--bar-bg);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);-webkit-mask-image:linear-gradient(#000 calc(100% - 18px),transparent);mask-image:linear-gradient(#000 calc(100% - 18px),transparent);opacity:0;transition:opacity .25s}
+.navbar span{position:relative;font-size:17px;font-weight:600;opacity:0;transition:opacity .25s}
+body.scrolled .navbar::before,body.scrolled .navbar span{opacity:1}
+header{padding:calc(env(safe-area-inset-top) + 20px) 20px 0;max-width:720px;margin:0 auto}
+header small{display:block;color:var(--sub);font-size:13px;font-weight:600}
+header h1{display:inline-block;font-size:36px;font-weight:800;letter-spacing:-.02em;margin:2px 0 2px;line-height:1.15;background:linear-gradient(135deg,var(--t1),var(--t2));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+
+main{max-width:720px;margin:0 auto;padding:6px 16px 132px}
+.card{background:var(--card);border-radius:var(--r-card);padding:18px 16px;margin:14px 0;box-shadow:var(--card-shadow)}
+.card h2{font-size:17px;font-weight:700;letter-spacing:-.01em;margin:0 0 14px}
+.tab{display:none}
+.tab.active{display:block;animation:tabIn .3s ease}
+@keyframes tabIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* 하단: 떠 있는 유리 캡슐 탭바 */
+.tabbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(calc(100% - 32px),440px);display:flex;gap:2px;padding:6px;border-radius:999px;background:var(--glass);-webkit-backdrop-filter:blur(28px) saturate(190%);backdrop-filter:blur(28px) saturate(190%);box-shadow:var(--shadow),inset 0 0 0 .5px var(--glass-edge),inset 0 1px 0 var(--glass-hi);z-index:10}
+.tabbar button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 6px;border:0;border-radius:999px;background:transparent;color:var(--sub);font:inherit;font-size:10.5px;font-weight:600;cursor:pointer;transition:background .25s,color .25s,transform .2s}
+.tabbar button.on{color:var(--primary);background:rgba(37,64,154,.12)}
+.tabbar button:active{transform:scale(.94)}
+.tabbar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:stroke-width .2s}
+.tabbar button.on svg{stroke-width:2.3}
+
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.stats b{display:block;font-size:26px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stats small,.sub{color:var(--sub);font-size:13px}
+
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.row .full{grid-column:1/-1}
+.row label{display:block;min-width:0;font-size:13px;font-weight:500;color:var(--sub)}
+input{display:block;width:100%;min-width:0;max-width:100%;height:48px;margin-top:6px;padding:0 14px;border:0;border-radius:14px;background:var(--fill);color:var(--text);font:inherit;font-size:17px;-webkit-appearance:none;appearance:none;text-align:left;transition:box-shadow .2s}
+input:focus{outline:none;box-shadow:0 0 0 3px rgba(29,58,140,.35)}
+.datebox{position:relative;display:flex;align-items:center;justify-content:center;height:48px;margin-top:6px;border-radius:14px;background:var(--fill);color:var(--text);font-size:17px;text-align:center}
+.datebox .dtxt{pointer-events:none;white-space:nowrap}
+.datebox input{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;padding:0;opacity:0;border:0;cursor:pointer}
+
+.btn{display:block;width:100%;height:52px;border:0;border-radius:999px;background:linear-gradient(135deg,var(--g1),var(--g2));color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer;box-shadow:0 10px 22px -8px rgba(29,58,140,.6);transition:transform .15s,opacity .15s}
+.btn:active{transform:scale(.97);opacity:.85}
+.btn.ghost{background:var(--fill);color:var(--primary);margin-top:10px;box-shadow:none}
+.btn.danger{background:var(--danger);box-shadow:none}
+.btn.stop{background:var(--text);color:var(--bg);box-shadow:none}
+.quick{display:flex;gap:10px;margin-top:16px}
+.quick .btn,.quick .btn.ghost{height:46px;font-size:16px;margin:0}
+
+.seg{display:flex;background:var(--fill);border-radius:999px;padding:3px;margin-bottom:14px}
+.seg button{flex:1;border:0;background:transparent;padding:9px 6px;border-radius:999px;color:var(--text);font:inherit;font-size:15px;font-weight:500;cursor:pointer;transition:background .2s,box-shadow .2s}
+.seg button.on{background:linear-gradient(135deg,var(--g1),var(--g2));color:#fff;font-weight:700;box-shadow:0 6px 14px -4px rgba(29,58,140,.55)}
+
+.seg.locked{opacity:.5}
+.bar{height:10px;border-radius:999px;background:var(--fill);overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--g1),var(--g2));border-radius:999px;transition:width .5s ease}
+.bmi-scale{position:relative;height:12px;border-radius:999px;margin:22px 0 8px}
+.bmi-mark{position:absolute;top:-4px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.4);transform:translateX(-50%)}
+.bmi-big{font-size:34px;font-weight:700;letter-spacing:-.02em}
+.pill{display:inline-block;padding:3px 11px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;margin-left:8px;vertical-align:middle}
+
+.item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:.5px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .main{flex:1;min-width:0}
+.item .main b{font-size:17px;font-weight:600}
+.item .del{background:none;border:0;color:var(--sub);font-size:16px;cursor:pointer;padding:6px 8px}
+.ico{flex:none;width:44px;height:44px;border-radius:13px;background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:22px}
+.ico.walk{background:rgba(16,168,148,.16)}
+.ico.run{background:rgba(91,108,240,.16)}
+.ico.wt{background:rgba(61,111,214,.14)}
+.empty{color:var(--sub);text-align:center;padding:26px 0;font-size:15px}
+.tip{background:rgba(29,58,140,.12);color:var(--primary)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+.delta{text-align:center;font-size:15px;margin-top:10px}
+.maplink{background:none;border:0;color:var(--primary);font:inherit;font-size:14px;font-weight:500;cursor:pointer;padding:4px 0}
+
+.chart{width:100%;height:auto;display:block}
+.chart .grid{stroke:var(--line);stroke-width:.5}
+.chart .ax{fill:var(--sub);font-size:11px}
+.chart .goal{stroke:var(--run);stroke-dasharray:5 4}
+.chart .goaltxt{fill:var(--run);font-size:11px;font-weight:700}
+.chart .line{fill:none;stroke:var(--primary);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.chart .dot{fill:var(--card);stroke:var(--primary);stroke-width:2.5}
+.chart .val{fill:var(--text);font-size:11px;font-weight:600}
+
+/* 홈: 그라데이션 히어로 카드 */
+.hero{position:relative;overflow:hidden;background:linear-gradient(135deg,var(--g1),var(--g2));color:#fff;box-shadow:0 18px 34px -14px rgba(29,58,140,.7)}
+.hero::after{content:'';position:absolute;right:-46px;top:-56px;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.16)}
+.hero::before{content:'';position:absolute;left:-30px;bottom:-70px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.1)}
+.hero>*{position:relative;z-index:1}
+.hero .stats b{font-size:27px}
+.hero small,.hero .sub{color:rgba(255,255,255,.92)}
+.hero{text-shadow:0 1px 2px rgba(0,10,50,.25)}
+.hero .bar{background:rgba(255,255,255,.3)}
+.hero .bar i{background:#fff}
+/* 실시간 측정 */
+.trk-time{font-size:64px;font-weight:300;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.1;margin:6px 0;background:linear-gradient(135deg,var(--t1),var(--t2));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.trk-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin:10px 0 18px}
+.trk-grid b{display:block;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.trk-btns{display:flex;gap:10px}
+.trk-btns .btn,.trk-btns .btn.ghost{flex:1;margin:0}
+.gps{font-size:13px;color:var(--sub);text-align:center;margin-top:12px;min-height:18px}
+
+/* 설정 목록 (iOS 스위치) */
+.opts{margin-top:16px;border-radius:16px;background:var(--fill);overflow:hidden}
+.orow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;font-size:16px;color:var(--text)}
+.orow+.orow{border-top:.5px solid var(--line)}
+.orow input[type=checkbox]{position:relative;flex:none;width:51px;height:31px;margin:0;padding:0;border-radius:31px;background:rgba(120,120,128,.32);-webkit-appearance:none;appearance:none;transition:background .25s;cursor:pointer}
+.orow input[type=checkbox]::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .3s cubic-bezier(.3,1.4,.5,1)}
+.orow input[type=checkbox]:checked{background:var(--primary)}
+.orow input[type=checkbox]:checked::after{transform:translateX(20px)}
+.pick{display:flex;align-items:center;color:var(--sub)}
+.pick select{border:0;background:transparent;color:var(--primary);font:inherit;font-size:16px;-webkit-appearance:none;appearance:none;padding:0 4px 0 0;text-align:right;text-align-last:right;cursor:pointer}
+.pick::after{content:'▾';font-size:12px}
+
+/* 지도 + 시트 */
+.map{height:240px;border-radius:16px;overflow:hidden;background:var(--fill);margin-top:14px}
+.rsvg{width:100%;height:100%;display:block}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.35);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);z-index:100;display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
+.modal-box{background:var(--card);border-radius:28px 28px 0 0;padding:8px 16px calc(16px + env(safe-area-inset-bottom));width:100%;max-width:720px;animation:sheetUp .35s cubic-bezier(.2,.9,.3,1)}
+.modal-box::before{content:'';display:block;width:36px;height:5px;border-radius:3px;background:rgba(120,120,128,.4);margin:2px auto 10px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:17px}
+.modal .map{height:min(58vh,440px);margin-top:0}
+</style>
+</head>
+<body>
+<div class="navbar" aria-hidden="true"><span id="navTitle">홈</span></div>
+<header>
+  <small id="todayLabel"></small>
+  <h1 id="pageTitle">홈</h1>
+</header>
+
+<main>
+  <!-- 홈 -->
+  <section id="tab-home" class="tab active"><div id="homeContent"></div></section>
+
+  <!-- 운동 -->
+  <section id="tab-exercise" class="tab">
+    <div class="card" id="trackerCard">
+      <h2>📍 실시간 측정 (GPS)</h2>
+      <div class="seg" id="trTypeSeg">
+        <button type="button" data-type="walk" class="on">🚶 걷기</button>
+        <button type="button" data-type="run">🏃 러닝</button>
+      </div>
+      <div class="trk-time" id="trTime">00:00:00</div>
+      <div class="trk-grid">
+        <div><small class="sub">거리</small><b id="trKm">0.00 km</b></div>
+        <div><small class="sub">평균 페이스</small><b id="trPace">-</b></div>
+        <div><small class="sub">소모(추정)</small><b id="trKcal">0 kcal</b></div>
+      </div>
+      <div class="trk-btns" id="trBtns"></div>
+      <div class="gps" id="trGps"></div>
+      <div id="trMapWrap" hidden><div class="map" id="trMap"></div></div>
+      <div class="opts">
+        <label class="orow"><span>🔔 소리·진동</span><input type="checkbox" id="optSound" checked></label>
+        <label class="orow"><span>🗣 음성 안내</span><input type="checkbox" id="optVoice" checked></label>
+        <label class="orow"><span>⏱ 알림 간격</span><span class="pick"><select id="optLap"><option value="0.5">0.5km</option><option value="1">1km</option><option value="2">2km</option></select></span></label>
+      </div>
+      <div class="sub" style="margin-top:10px">측정하는 동안에는 화면을 켜 둔 채 앱을 열어 두세요. 아이폰은 진동이 지원되지 않고, 무음 모드에서는 소리가 나지 않을 수 있어요.</div>
+    </div>
+    <div class="card"><h2>주간 거리 (최근 8주)</h2><div id="exChart"></div></div>
+    <div class="card"><h2>운동 기록</h2><div id="exList"></div></div>
+  </section>
+
+  <!-- 체중 -->
+  <section id="tab-weight" class="tab">
+    <div class="card">
+      <h2>내 목표</h2>
+      <form id="profForm">
+        <div class="row">
+          <label>키 (cm)<input type="number" id="pHeight" step="0.1" min="100" max="250" inputmode="decimal"></label>
+          <label>목표 체중 (kg)<input type="number" id="pGoal" step="0.1" min="20" max="300" inputmode="decimal"></label>
+        </div>
+        <button class="btn">저장</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>체중 기록하기</h2>
+      <form id="wForm">
+        <div class="row">
+          <label>날짜<span class="datebox"><span class="dtxt" id="wDateTxt"></span><input type="date" id="wDate" required></span></label>
+          <label>체중 (kg)<input type="number" id="wKg" step="0.1" min="20" max="300" inputmode="decimal" required></label>
+        </div>
+        <button class="btn">기록하기</button>
+      </form>
+    </div>
+    <div class="card">
+      <h2>체중 변화</h2>
+      <div class="seg" id="viewSeg">
+        <button type="button" data-view="day" class="on">일별</button>
+        <button type="button" data-view="week">주별</button>
+        <button type="button" data-view="month">월별</button>
+      </div>
+      <div id="wChart"></div>
+      <div class="delta" id="wDelta"></div>
+      <div class="sub" style="text-align:center;margin-top:4px" id="wNote"></div>
+    </div>
+    <div class="card"><h2>체중 기록</h2><div id="wList"></div></div>
+  </section>
+
+  <!-- 데이터 -->
+  <section id="tab-data" class="tab">
+    <div class="card">
+      <h2>📲 홈 화면에 추가</h2>
+      <div id="installInfo" class="sub" style="line-height:1.7">
+        <b>아이폰 (Safari)</b>: 아래 공유 버튼 → ‘홈 화면에 추가’<br>
+        <b>안드로이드 (Chrome)</b>: 오른쪽 위 ⋮ 메뉴 → ‘홈 화면에 추가’ 또는 ‘앱 설치’
+      </div>
+      <button class="btn" id="btnInstall" style="margin-top:10px" hidden>앱으로 설치하기</button>
+    </div>
+    <div class="card">
+      <h2>백업 / 복원</h2>
+      <p class="sub">데이터는 이 브라우저에만 저장돼요. 기기를 바꾸거나 브라우저 데이터를 지우기 전에 백업하세요.</p>
+      <button class="btn" id="btnExport">백업 파일 내려받기 (.json)</button>
+      <button class="btn ghost" id="btnImport">백업 파일 불러오기</button>
+      <input type="file" id="fileImport" accept="application/json,.json" hidden>
+    </div>
+    <div class="card">
+      <h2>미리보기용 샘플</h2>
+      <p class="sub">화면이 어떻게 보이는지 확인할 수 있는 예시 데이터(체중 약 90일, 운동 약 60일)를 채워요.</p>
+      <button class="btn ghost" id="btnSample">샘플 데이터 넣기</button>
+    </div>
+    <div class="card">
+      <h2>초기화</h2>
+      <button class="btn danger" id="btnReset">모든 데이터 삭제</button>
+    </div>
+  </section>
+</main>
+
+<div class="modal" id="mapModal" hidden>
+  <div class="modal-box">
+    <div class="modal-head"><b id="mapTitle"></b><button class="del" id="mapClose" aria-label="닫기" style="background:none;border:0;color:var(--sub);font-size:20px;cursor:pointer">✕</button></div>
+    <div class="map" id="modalMap"></div>
+    <div class="sub" id="mapInfo" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<nav class="tabbar" id="tabbar">
+  <button data-tab="home" class="on"><svg viewBox="0 0 24 24"><path d="M3.5 11 12 3.8 20.5 11v8.2a1.3 1.3 0 0 1-1.3 1.3H15v-5.7H9v5.7H4.8a1.3 1.3 0 0 1-1.3-1.3z"/></svg>홈</button>
+  <button data-tab="exercise"><svg viewBox="0 0 24 24"><path d="M2.5 12h4l2.7-7.5 5.1 15L17 12h4.5"/></svg>운동</button>
+  <button data-tab="weight"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M8 10.2a5.6 5.6 0 0 1 8 0"/><path d="M12 10.2 13.7 7.8"/></svg>체중</button>
+  <button data-tab="data"><svg viewBox="0 0 24 24"><path d="M12 3.5v10m0 0-3.6-3.6M12 13.5l3.6-3.6"/><path d="M4.5 15v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3"/></svg>데이터</button>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script>
+(function(){
+'use strict';
+var KEY='fitness-diet-v1';
+var $=function(s){return document.querySelector(s);};
+
+/* ---------- 데이터 ---------- */
+function emptyState(){return {profile:{height:null,goal:null},weights:[],workouts:[]};}
+function load(){
+  try{
+    var d=JSON.parse(localStorage.getItem(KEY));
+    if(d&&Array.isArray(d.weights)&&Array.isArray(d.workouts)){d.profile=d.profile||{height:null,goal:null};return d;}
+  }catch(e){}
+  return emptyState();
+}
+var S=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){alert('저장에 실패했어요. 브라우저 저장공간을 확인해 주세요.');}}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+
+/* ---------- 날짜 도구 ---------- */
+function pad(n){return String(n).padStart(2,'0');}
+function fmt(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function parse(s){var p=s.split('-').map(Number);return new Date(p[0],p[1]-1,p[2]);}
+function today(){return fmt(new Date());}
+function addDays(s,n){var d=parse(s);d.setDate(d.getDate()+n);return fmt(d);}
+function weekStart(s){var d=parse(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return fmt(d);}
+function md(s){return +s.slice(5,7)+'/'+ +s.slice(8,10);}
+var DOW=['일','월','화','수','목','금','토'];
+
+/* ---------- 계산 ---------- */
+function sortedW(){return S.weights.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0;});}
+function latestKg(){var w=sortedW();return w.length?w[w.length-1].kg:null;}
+function bmiOf(kg,cm){var m=cm/100;return kg/(m*m);}
+function bmiCat(b){
+  // 대한비만학회 기준(아시아-태평양)
+  if(b<18.5)return {t:'저체중',c:'#5ac8fa'};
+  if(b<23)return {t:'정상',c:'#34c759'};
+  if(b<25)return {t:'비만 전단계',c:'#e6a700'};
+  if(b<30)return {t:'1단계 비만',c:'#ff9500'};
+  if(b<35)return {t:'2단계 비만',c:'#ff3b30'};
+  return {t:'3단계 비만',c:'#c4281c'};
+}
+function pace(km,min){var s=Math.round(min*60/km);return Math.floor(s/60)+"'"+pad(s%60)+'"';}
+function kcal(r){var kg=latestKg()||60;return Math.round(kg*r.km*(r.type==='run'?1.0:0.5));}
+function f1(n){return (Math.round(n*10)/10).toFixed(1);}
+function f2(n){return (Math.round(n*100)/100).toString();}
+
+/* ---------- 차트 ---------- */
+function lineChart(pts,goal){
+  if(!pts.length)return '<div class="empty">아직 기록이 없어요</div>';
+  var W=640,H=280,L=46,R=16,T=20,B=34;
+  var vals=pts.map(function(p){return p.y;});
+  if(goal!=null)vals.push(goal);
+  var min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);
+  if(max-min<2){var c=(max+min)/2;min=c-1;max=c+1;}
+  var pv=(max-min)*0.12;min-=pv;max+=pv;
+  function x(i){return pts.length===1?L+(W-L-R)/2:L+(W-L-R)*i/(pts.length-1);}
+  function y(v){return T+(H-T-B)*(1-(v-min)/(max-min));}
+  var s='<svg viewBox="0 0 '+W+' '+H+'" class="chart" role="img" aria-label="체중 그래프">';
+  for(var i=0;i<=4;i++){
+    var v=min+(max-min)*i/4,yy=y(v);
+    s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'" class="grid"/>'+
+       '<text x="'+(L-6)+'" y="'+(yy+4)+'" text-anchor="end" class="ax">'+f1(v)+'</text>';
+  }
+  if(goal!=null){
+    var gy=y(goal);
+    s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+gy+'" y2="'+gy+'" class="goal"/>'+
+       '<text x="'+(W-R)+'" y="'+(gy-5)+'" text-anchor="end" class="goaltxt">목표 '+f1(goal)+'kg</text>';
+  }
+  var step=Math.max(1,Math.ceil(pts.length/6));
+  pts.forEach(function(p,i){
+    if((pts.length-1-i)%step===0)
+      s+='<text x="'+x(i)+'" y="'+(H-10)+'" text-anchor="middle" class="ax">'+p.label+'</text>';
+  });
+  if(pts.length>1){
+    var line=pts.map(function(p,i){return x(i).toFixed(1)+','+y(p.y).toFixed(1);}).join(' ');
+    s+='<defs><linearGradient id="wgrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--primary);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--primary);stop-opacity:0"/></linearGradient></defs>'+
+       '<polygon points="'+x(0).toFixed(1)+','+(H-B)+' '+line+' '+x(pts.length-1).toFixed(1)+','+(H-B)+'" fill="url(#wgrad)"/>'+
+       '<polyline class="line" points="'+line+'"/>';
+  }
+  pts.forEach(function(p,i){
+    s+='<circle class="dot" cx="'+x(i)+'" cy="'+y(p.y)+'" r="'+(pts.length>40?2.5:4)+'"><title>'+p.tip+'</title></circle>';
+    if(pts.length<=10||i===pts.length-1)
+      s+='<text x="'+x(i)+'" y="'+(y(p.y)-9)+'" text-anchor="middle" class="val">'+f1(p.y)+'</text>';
+  });
+  return s+'</svg>';
+}
+
+function barChart(data){
+  var W=640,H=240,L=40,R=12,T=22,B=30;
+  var max=Math.max.apply(null,data.map(function(d){return d.walk+d.run;}));
+  if(max<=0)return '<div class="empty">아직 기록이 없어요</div>';
+  max=Math.ceil(max*1.15);
+  var bw=(W-L-R)/data.length;
+  function y(v){return T+(H-T-B)*(1-v/max);}
+  var s='<svg viewBox="0 0 '+W+' '+H+'" class="chart" role="img" aria-label="주간 거리 그래프">';
+  for(var i=0;i<=4;i++){
+    var v=max*i/4,yy=y(v);
+    s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+yy+'" y2="'+yy+'" class="grid"/>'+
+       '<text x="'+(L-6)+'" y="'+(yy+4)+'" text-anchor="end" class="ax">'+Math.round(v)+'</text>';
+  }
+  data.forEach(function(d,i){
+    var cx=L+bw*i+bw/2,w=bw*0.55,total=d.walk+d.run;
+    var hw=y(0)-y(d.walk),hr=y(0)-y(d.run);
+    if(d.walk>0)s+='<rect x="'+(cx-w/2)+'" y="'+(y(0)-hw)+'" width="'+w+'" height="'+hw+'" rx="3" fill="var(--walk)"><title>걷기 '+f1(d.walk)+'km</title></rect>';
+    if(d.run>0)s+='<rect x="'+(cx-w/2)+'" y="'+(y(0)-hw-hr)+'" width="'+w+'" height="'+hr+'" rx="3" fill="var(--run)"><title>러닝 '+f1(d.run)+'km</title></rect>';
+    if(total>0)s+='<text x="'+cx+'" y="'+(y(total)-6)+'" text-anchor="middle" class="val">'+f1(total)+'</text>';
+    s+='<text x="'+cx+'" y="'+(H-10)+'" text-anchor="middle" class="ax">'+d.label+'</text>';
+  });
+  return s+'</svg><div class="legend"><span><i style="background:var(--walk)"></i>걷기</span><span><i style="background:var(--run)"></i>러닝</span><span>(km · 월요일 시작 주)</span></div>';
+}
+
+/* ---------- 체중 시리즈 ---------- */
+var view='day';
+function weightSeries(v){
+  var w=sortedW();
+  if(v==='day'){
+    var cut=addDays(today(),-29);
+    return w.filter(function(r){return r.date>=cut;}).map(function(r){
+      return {y:r.kg,label:md(r.date),tip:r.date+' · '+f1(r.kg)+'kg'};
+    });
+  }
+  var g={};
+  w.forEach(function(r){var k=v==='week'?weekStart(r.date):r.date.slice(0,7);(g[k]=g[k]||[]).push(r.kg);});
+  return Object.keys(g).sort().slice(-12).map(function(k){
+    var a=g[k],avg=a.reduce(function(s,n){return s+n;},0)/a.length;
+    return {
+      y:Math.round(avg*10)/10,
+      label:v==='week'?md(k):(+k.slice(5)+'월'),
+      tip:(v==='week'?md(k)+' 주 평균 ':k+' 평균 ')+f1(avg)+'kg ('+a.length+'회 기록)'
+    };
+  });
+}
+function weeklyDistance(n){
+  var ws=weekStart(today()),out=[],idx={};
+  for(var i=n-1;i>=0;i--){var k=addDays(ws,-7*i);var o={k:k,label:md(k),walk:0,run:0};out.push(o);idx[k]=o;}
+  S.workouts.forEach(function(r){var o=idx[weekStart(r.date)];if(o)o[r.type]+=r.km;});
+  return out;
+}
+
+/* ---------- 화면 그리기 ---------- */
+function renderHome(){
+  var w=sortedW(),cur=w.length?w[w.length-1].kg:null;
+  var height=S.profile.height,goal=S.profile.goal,h='';
+  if(!height||goal==null||cur==null){
+    h+='<div class="card tip"><b>시작하기</b><br>'+
+       '<span class="sub" style="color:inherit">‘체중’ 탭에서 키와 목표 체중을 저장하고, 오늘 체중을 기록해 보세요.</span></div>';
+  }
+  var remain='-',remainSub='남은 체중';
+  if(cur!=null&&goal!=null){
+    var start=w[0].kg,lose=start>=goal;
+    var rem=lose?cur-goal:goal-cur;
+    if(rem<=0){remain='달성 🎉';remainSub='목표 도달!';}
+    else{remain=f1(rem)+'kg';}
+  }
+  h+='<div class="card hero"><div class="stats">'+
+     '<div><small>현재</small><b>'+(cur!=null?f1(cur)+'kg':'-')+'</b></div>'+
+     '<div><small>목표</small><b>'+(goal!=null?f1(goal)+'kg':'-')+'</b></div>'+
+     '<div><small>'+remainSub+'</small><b>'+remain+'</b></div></div>';
+  if(cur!=null&&goal!=null){
+    var st=w[0].kg,pr=st===goal?1:(cur-st)/(goal-st);
+    pr=Math.max(0,Math.min(1,pr));
+    h+='<div class="bar"><i style="width:'+Math.round(pr*100)+'%"></i></div>'+
+       '<div class="sub">시작 '+f1(st)+'kg → 목표 '+f1(goal)+'kg · 진행 '+Math.round(pr*100)+'%</div>';
+  }
+  h+='</div>';
+
+  // BMI
+  h+='<div class="card"><h2>BMI</h2>';
+  if(height&&cur!=null){
+    var b=bmiOf(cur,height),cat=bmiCat(b);
+    function p(v){return Math.max(0,Math.min(100,(v-15)/25*100));}
+    var grad='linear-gradient(90deg,#5ac8fa 0 '+p(18.5)+'%,#34c759 '+p(18.5)+'% '+p(23)+'%,#ffcc00 '+p(23)+'% '+p(25)+'%,#ff9500 '+p(25)+'% '+p(30)+'%,#ff3b30 '+p(30)+'% 100%)';
+    h+='<div><span class="bmi-big">'+f1(b)+'</span><span class="pill" style="background:'+cat.c+'">'+cat.t+'</span></div>'+
+       '<div class="bmi-scale" style="background:'+grad+'"><div class="bmi-mark" style="left:'+p(b)+'%"></div></div>'+
+       '<div class="sub">키 '+f1(height)+'cm · 18.5 미만 저체중 / 23 미만 정상 / 25 미만 비만 전단계 / 25 이상 비만</div>';
+    if(goal!=null){
+      var gb=bmiOf(goal,height);
+      h+='<div class="sub" style="margin-top:6px">목표 체중 도달 시 BMI <b>'+f1(gb)+'</b> ('+bmiCat(gb).t+')</div>';
+    }
+  }else{
+    h+='<div class="empty">키와 체중을 입력하면 BMI가 계산돼요</div>';
+  }
+  h+='</div>';
+
+  // 이번 주 운동
+  var ws=weekStart(today()),wk={walk:{km:0,min:0,n:0},run:{km:0,min:0,n:0}},kc=0;
+  S.workouts.forEach(function(r){
+    if(r.date>=ws){var o=wk[r.type];o.km+=r.km;o.min+=r.min;o.n++;kc+=kcal(r);}
+  });
+  h+='<div class="card"><h2>이번 주 운동</h2><div class="stats">'+
+     '<div><small>🚶 걷기 ('+wk.walk.n+'회)</small><b style="color:var(--walk)">'+f1(wk.walk.km)+'km</b><small>'+Math.round(wk.walk.min)+'분</small></div>'+
+     '<div><small>🏃 러닝 ('+wk.run.n+'회)</small><b style="color:var(--run)">'+f1(wk.run.km)+'km</b><small>'+Math.round(wk.run.min)+'분</small></div>'+
+     '<div><small>🔥 소모(추정)</small><b>'+kc+'</b><small>kcal</small></div></div>'+
+     '<div class="quick" style="margin-top:14px"><button class="btn ghost" data-go="exercise">운동 기록</button><button class="btn ghost" data-go="weight">체중 기록</button></div></div>';
+  $('#homeContent').innerHTML=h;
+}
+
+function renderExercise(){
+  $('#exChart').innerHTML=barChart(weeklyDistance(8));
+  var list=S.workouts.slice().sort(function(a,b){return a.date===b.date?(a.id<b.id?1:-1):(a.date<b.date?1:-1);}).slice(0,50);
+  if(!list.length){$('#exList').innerHTML='<div class="empty">아직 운동 기록이 없어요</div>';return;}
+  $('#exList').innerHTML=list.map(function(r){
+    var d=parse(r.date);
+    return '<div class="item"><span class="ico '+(r.type==='run'?'run':'walk')+'">'+(r.type==='run'?'🏃':'🚶')+'</span>'+
+      '<div class="main"><b>'+f2(r.km)+'km · '+r.min+'분</b><br><span class="sub">'+
+      r.date+' ('+DOW[d.getDay()]+') · 평균 페이스 '+pace(r.km,r.min)+'/km · 약 '+kcal(r)+'kcal</span>'+
+      (r.route&&r.route.length>1?'<br><button class="maplink" data-map="'+r.id+'">🗺 경로 보기</button>':'')+'</div>'+
+      '<button class="del" data-del-ex="'+r.id+'" aria-label="삭제">✕</button></div>';
+  }).join('');
+}
+
+function renderWeight(){
+  var v=view,pts=weightSeries(v);
+  $('#wChart').innerHTML=lineChart(pts,S.profile.goal);
+  var note={day:'최근 30일 · 기록한 날',week:'최근 12주 · 주 평균 (월요일 시작)',month:'최근 12개월 · 월 평균'}[v];
+  $('#wNote').textContent=note;
+  if(pts.length>=2){
+    var dl=pts[pts.length-1].y-pts[0].y;
+    $('#wDelta').innerHTML='기간 변화 <b style="color:'+(dl<=0?'var(--walk)':'var(--run)')+'">'+(dl>0?'+':'')+f1(dl)+'kg</b>';
+  }else $('#wDelta').textContent='';
+  var w=sortedW().slice().reverse().slice(0,40),all=sortedW();
+  if(!w.length){$('#wList').innerHTML='<div class="empty">아직 체중 기록이 없어요</div>';return;}
+  $('#wList').innerHTML=w.map(function(r){
+    var i=all.findIndex(function(a){return a.date===r.date;});
+    var diff=i>0?r.kg-all[i-1].kg:null;
+    var d=parse(r.date);
+    var dtxt=diff==null?'':(' · 직전 대비 '+(diff>0?'+':'')+f1(diff)+'kg');
+    var bm=S.profile.height?(' · BMI '+f1(bmiOf(r.kg,S.profile.height))):'';
+    return '<div class="item"><span class="ico wt">⚖️</span><div class="main"><b>'+f1(r.kg)+'kg</b><br><span class="sub">'+
+      r.date+' ('+DOW[d.getDay()]+')'+dtxt+bm+'</span></div>'+
+      '<button class="del" data-del-w="'+r.date+'" aria-label="삭제">✕</button></div>';
+  }).join('');
+}
+
+function renderAll(){renderHome();renderExercise();renderWeight();}
+
+/* ---------- 이벤트 ---------- */
+function showTab(name){
+  document.querySelectorAll('.tab').forEach(function(t){t.classList.toggle('active',t.id==='tab-'+name);});
+  document.querySelectorAll('#tabbar button').forEach(function(b){b.classList.toggle('on',b.dataset.tab===name);});
+  window.scrollTo(0,0);
+  var ttl={home:'홈',exercise:'운동',weight:'체중',data:'데이터'}[name]||'';
+  $('#pageTitle').textContent=ttl;$('#navTitle').textContent=ttl;
+  if(name==='exercise')setTimeout(function(){if(maps.trMap)maps.trMap.map.invalidateSize();updateLiveMap(T.status==='done');},60);
+}
+/* 손가락 확대·축소 막기 (아이폰은 viewport 설정을 무시하므로 제스처도 직접 차단. 더블탭 확대는 CSS touch-action으로 차단) */
+['gesturestart','gesturechange','gestureend'].forEach(function(ev){document.addEventListener(ev,function(e){e.preventDefault();});});
+document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1&&!e.target.closest('.leaflet-container'))e.preventDefault();},{passive:false});
+window.addEventListener('scroll',function(){document.body.classList.toggle('scrolled',window.scrollY>40);},{passive:true});
+$('#tabbar').addEventListener('click',function(e){var b=e.target.closest('button');if(b)showTab(b.dataset.tab);});
+document.addEventListener('click',function(e){
+  var g=e.target.closest('[data-go]');if(g)showTab(g.dataset.go);
+  var mp=e.target.closest('[data-map]');if(mp)openMap(mp.dataset.map);
+  var dx=e.target.closest('[data-del-ex]');
+  if(dx&&confirm('이 운동 기록을 삭제할까요?')){S.workouts=S.workouts.filter(function(r){return r.id!==dx.dataset.delEx;});save();renderAll();}
+  var dw=e.target.closest('[data-del-w]');
+  if(dw&&confirm('이 체중 기록을 삭제할까요?')){S.weights=S.weights.filter(function(r){return r.date!==dw.dataset.delW;});save();renderAll();}
+});
+
+$('#viewSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b)return;
+  view=b.dataset.view;
+  this.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);});
+  renderWeight();
+});
+
+/* 날짜칸: 실제 input은 투명하게 위에 얹고, 보이는 글자는 가운데 정렬된 span으로 표시 */
+function syncDate(inp){
+  var t=document.getElementById(inp.id+'Txt');
+  if(!t)return;
+  t.textContent=inp.value?inp.value+' ('+DOW[parse(inp.value).getDay()]+')':'날짜 선택';
+}
+(function(){
+  var el=document.getElementById('wDate');
+  el.addEventListener('input',function(){syncDate(el);});
+  el.addEventListener('change',function(){syncDate(el);});
+  el.addEventListener('click',function(){
+    try{if(!('ontouchstart' in window)&&el.showPicker)el.showPicker();}catch(e){}
+  });
+})();
+$('#wForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  var kg=parseFloat($('#wKg').value),date=$('#wDate').value;
+  if(!(kg>0)||!date)return;
+  var ex=S.weights.find(function(r){return r.date===date;});
+  if(ex)ex.kg=kg;else S.weights.push({date:date,kg:kg});
+  save();$('#wKg').value='';renderAll();
+});
+$('#profForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  var h=parseFloat($('#pHeight').value),g=parseFloat($('#pGoal').value);
+  S.profile.height=h>0?h:null;S.profile.goal=g>0?g:null;
+  save();renderAll();
+  var b=this.querySelector('button');b.textContent='저장됨 ✓';setTimeout(function(){b.textContent='저장';},1200);
+});
+
+/* ---------- 백업 / 샘플 / 초기화 ---------- */
+$('#btnExport').addEventListener('click',function(){
+  var blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='fitness-backup-'+today()+'.json';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href);},1000);
+});
+$('#btnImport').addEventListener('click',function(){$('#fileImport').click();});
+$('#fileImport').addEventListener('change',function(){
+  var f=this.files[0];if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(){
+    try{
+      var d=JSON.parse(rd.result);
+      if(!Array.isArray(d.weights)||!Array.isArray(d.workouts))throw new Error('형식 오류');
+      if(!confirm('현재 데이터를 백업 파일 내용으로 바꿀까요?'))return;
+      S={profile:d.profile||{height:null,goal:null},weights:d.weights,workouts:d.workouts};
+      save();fillProfile();renderAll();alert('불러왔어요!');
+    }catch(err){alert('올바른 백업 파일이 아니에요.');}
+  };
+  rd.readAsText(f);this.value='';
+});
+function sampleRoute(km,seed){
+  var n=Math.max(12,Math.round(km*1000/12)),r=km*1000/(2*Math.PI),cLat=37.5283+(seed%3)*0.0004,cLon=126.9340,out=[];
+  for(var i=0;i<=n;i++){
+    var a=2*Math.PI*i/n,w=1+0.12*Math.sin(a*3+seed);
+    out.push([+(cLat+r*w*Math.sin(a)/111000).toFixed(5),+(cLon+r*w*Math.cos(a)/88000).toFixed(5)]);
+  }
+  return out;
+}
+$('#btnSample').addEventListener('click',function(){
+  if((S.weights.length||S.workouts.length)&&!confirm('기존 데이터가 샘플로 대체돼요. 계속할까요?'))return;
+  var t=today();
+  S={profile:{height:172,goal:68},weights:[],workouts:[]};
+  for(var i=90;i>=0;i-=2){
+    S.weights.push({date:addDays(t,-i),kg:Math.round((78-(90-i)*0.105+Math.sin(i*1.7)*0.4)*10)/10});
+  }
+  for(var j=60;j>=0;j--){
+    if(j%3===2)continue;
+    var run=j%2===0,km=run?3+(j%5)*0.5:3+(j%4);
+    var wk={id:uid(),date:addDays(t,-j),type:run?'run':'walk',km:km,min:Math.round(km*(run?6:11))};
+    if(j<=8)wk.route=sampleRoute(km,j);   // 최근 몇 개만 가짜 경로(미리보기용)
+    S.workouts.push(wk);
+  }
+  save();fillProfile();renderAll();showTab('home');
+});
+$('#btnReset').addEventListener('click',function(){
+  if(!confirm('모든 기록이 삭제돼요. 정말 삭제할까요?'))return;
+  S=emptyState();save();fillProfile();renderAll();
+});
+
+/* ---------- 지도 (Leaflet + OpenStreetMap, 불러오지 못하면 경로만 SVG로 표시) ---------- */
+var maps={};
+function mapOk(){return typeof L!=='undefined'&&L&&typeof L.map==='function';}
+function routeColor(type){return type==='run'?'#5b6cf0':'#10a894';}
+function routeSvg(route,color){
+  var W=320,H=220,P=18;
+  var la=route.map(function(p){return p[0];}),lo=route.map(function(p){return p[1];});
+  var minLa=Math.min.apply(null,la),maxLa=Math.max.apply(null,la),minLo=Math.min.apply(null,lo),maxLo=Math.max.apply(null,lo);
+  var kx=Math.cos((minLa+maxLa)/2*Math.PI/180),w=Math.max((maxLo-minLo)*kx,1e-6),h=Math.max(maxLa-minLa,1e-6);
+  var sc=Math.min((W-2*P)/w,(H-2*P)/h),ox=(W-w*sc)/2,oy=(H-h*sc)/2;
+  function X(v){return (ox+(v-minLo)*kx*sc).toFixed(1);}
+  function Y(v){return (oy+(maxLa-v)*sc).toFixed(1);}
+  var pts=route.map(function(p){return X(p[1])+','+Y(p[0]);}).join(' ');
+  var a=route[0],b=route[route.length-1];
+  return '<svg class="rsvg" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet">'+
+    '<polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>'+
+    '<circle cx="'+X(a[1])+'" cy="'+Y(a[0])+'" r="6" fill="#0f1b33" stroke="#fff" stroke-width="2"/>'+
+    '<circle cx="'+X(b[1])+'" cy="'+Y(b[0])+'" r="6" fill="#e5484d" stroke="#fff" stroke-width="2"/>'+
+    '<text x="'+(W/2)+'" y="'+(H-5)+'" text-anchor="middle" font-size="10" fill="var(--sub)">지도를 불러오지 못해 경로만 표시해요</text></svg>';
+}
+function getMap(id){
+  var m=maps[id];if(m)return m;
+  var el=document.getElementById(id);el.innerHTML='';
+  var touch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+  var map=L.map(el,{zoomControl:true,dragging:(id==='modalMap')||!touch,tap:false}).setView([37.5665,126.978],15);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  m=maps[id]={map:map,line:null,start:null,cur:null,zoomed:false};
+  return m;
+}
+function destroyMap(id){var m=maps[id];if(m){try{m.map.remove();}catch(e){}delete maps[id];}}
+function paintRoute(id,route,type,follow){
+  var el=document.getElementById(id);
+  if(!mapOk()){
+    el.innerHTML=route.length?routeSvg(route,routeColor(type)):'<div class="empty">GPS 신호를 기다리는 중…</div>';
+    return;
+  }
+  var m=getMap(id);
+  if(!route.length)return;
+  var last=route[route.length-1];
+  if(!m.line){
+    m.line=L.polyline(route,{color:routeColor(type),weight:5,opacity:0.9}).addTo(m.map);
+    m.start=L.circleMarker(route[0],{radius:6,color:'#fff',weight:2,fillColor:'#0f1b33',fillOpacity:1}).addTo(m.map);
+    m.cur=L.circleMarker(last,{radius:7,color:'#fff',weight:2,fillColor:'#e5484d',fillOpacity:1}).addTo(m.map);
+  }else{
+    m.line.setLatLngs(route);m.start.setLatLng(route[0]);m.cur.setLatLng(last);m.line.setStyle({color:routeColor(type)});
+  }
+  if(follow){
+    if(!m.zoomed){m.map.setView(last,17);m.zoomed=true;}
+    else if(!m.map.getBounds().pad(-0.25).contains(last))m.map.panTo(last);
+  }else if(route.length>1){
+    m.map.fitBounds(m.line.getBounds(),{padding:[24,24]});
+  }else{
+    m.map.setView(last,17);
+  }
+}
+function updateLiveMap(fit){
+  var wrap=$('#trMapWrap');
+  if(T.status==='idle'){wrap.hidden=true;destroyMap('trMap');return;}
+  wrap.hidden=false;
+  paintRoute('trMap',T.route||[],T.type,!fit&&T.status==='running');
+}
+function openMap(id){
+  var r=S.workouts.find(function(x){return x.id===id;});
+  if(!r||!r.route||r.route.length<2)return;
+  $('#mapTitle').textContent=(r.type==='run'?'🏃 러닝 ':'🚶 걷기 ')+r.date;
+  $('#mapInfo').textContent=f2(r.km)+'km · '+r.min+'분 · 평균 페이스 '+pace(r.km,r.min)+'/km';
+  destroyMap('modalMap');
+  $('#mapModal').hidden=false;
+  setTimeout(function(){
+    paintRoute('modalMap',r.route,r.type,false);
+    if(maps.modalMap){maps.modalMap.map.invalidateSize();maps.modalMap.map.fitBounds(maps.modalMap.line.getBounds(),{padding:[24,24]});}
+  },60);
+}
+function closeMap(){$('#mapModal').hidden=true;destroyMap('modalMap');$('#modalMap').innerHTML='';}
+$('#mapClose').addEventListener('click',closeMap);
+$('#mapModal').addEventListener('click',function(e){if(e.target===this)closeMap();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#mapModal').hidden)closeMap();});
+
+/* ---------- 소리 · 진동 · 음성 ---------- */
+var PKEY='fitness-diet-prefs-v1';
+var prefs=(function(){
+  var d={sound:true,voice:true,lap:1};
+  try{var x=JSON.parse(localStorage.getItem(PKEY));if(x){d.sound=x.sound!==false;d.voice=x.voice!==false;if([0.5,1,2].indexOf(+x.lap)>=0)d.lap=+x.lap;}}catch(e){}
+  return d;
+})();
+function savePrefs(){try{localStorage.setItem(PKEY,JSON.stringify(prefs));}catch(e){}}
+var actx=null;
+function unlockAudio(){   // 소리는 사용자가 버튼을 누른 순간에 열어 둬야 나중에도 재생돼요
+  try{
+    if(!actx){var C=window.AudioContext||window.webkitAudioContext;if(C)actx=new C();}
+    if(actx&&actx.state==='suspended')actx.resume();
+  }catch(e){}
+}
+function beep(freqs){
+  if(!actx||!prefs.sound)return;
+  try{
+    var t=actx.currentTime;
+    freqs.forEach(function(f,i){
+      var o=actx.createOscillator(),g=actx.createGain(),s=t+i*0.24;
+      o.type='sine';o.frequency.value=f;
+      g.gain.setValueAtTime(0.0001,s);
+      g.gain.exponentialRampToValueAtTime(0.5,s+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,s+0.2);
+      o.connect(g);g.connect(actx.destination);o.start(s);o.stop(s+0.22);
+    });
+  }catch(e){}
+}
+function buzz(p){try{if(prefs.sound&&navigator.vibrate)navigator.vibrate(p);}catch(e){}}
+function cue(freqs,vib){beep(freqs);buzz(vib);}
+function speak(text){
+  try{
+    if(!prefs.voice||!window.speechSynthesis)return;
+    speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';speechSynthesis.speak(u);
+  }catch(e){}
+}
+function thin(route,minM){
+  if(route.length<3)return route.slice();
+  var out=[route[0]];
+  for(var i=1;i<route.length-1;i++){
+    var l=out[out.length-1];
+    if(hav(l[0],l[1],route[i][0],route[i][1])>=minM)out.push(route[i]);
+  }
+  out.push(route[route.length-1]);
+  return out;
+}
+function checkLap(){
+  var step=prefs.lap*1000,n=Math.floor(T.distM/step);
+  if(n<1||n*step<=(T.lapDone||0))return;
+  T.lapDone=n*step;
+  var km=T.lapDone/1000,el=elapsed(),sec=Math.round(el/1000/(T.distM/1000));
+  cue([660,880],[200,100,200]);
+  speak(f2(km)+'킬로미터 지점. 평균 페이스 킬로미터당 '+Math.floor(sec/60)+'분 '+(sec%60)+'초.');
+  setGps('📣 '+f2(km)+'km 지점 · 평균 페이스 '+pace(T.distM/1000,el/60000)+'/km · '+hms(el));
+}
+function initOpts(){
+  var s=$('#optSound'),v=$('#optVoice'),l=$('#optLap');
+  s.checked=prefs.sound;v.checked=prefs.voice;l.value=String(prefs.lap);
+  s.addEventListener('change',function(){prefs.sound=s.checked;savePrefs();if(s.checked){unlockAudio();cue([880],[80]);}});
+  v.addEventListener('change',function(){prefs.voice=v.checked;savePrefs();if(v.checked){unlockAudio();speak('음성 안내를 켰어요.');}});
+  l.addEventListener('change',function(){prefs.lap=+l.value;savePrefs();});
+}
+
+/* ---------- GPS 실시간 측정 ---------- */
+var TKEY='fitness-diet-tracker-v1';
+function freshT(){return {status:'idle',type:'walk',accMs:0,segStart:0,distM:0,last:null,route:[],lapDone:0};}
+function loadT(){
+  try{var d=JSON.parse(localStorage.getItem(TKEY));if(d&&d.status)return d;}catch(e){}
+  return freshT();
+}
+var T=loadT(),trType='walk',watchId=null,tick=null,wake=null,btnStatus=null;
+function saveT(){try{localStorage.setItem(TKEY,JSON.stringify(T));}catch(e){}}
+function elapsed(){return T.accMs+(T.status==='running'?Date.now()-T.segStart:0);}
+function hms(ms){var s=Math.floor(ms/1000);return pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);}
+function hav(a,b,c,d){
+  var R=6371000,r=Math.PI/180,dLat=(c-a)*r,dLon=(d-b)*r;
+  var x=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(dLon/2)*Math.sin(dLon/2);
+  return 2*R*Math.asin(Math.sqrt(x));
+}
+function setGps(t){$('#trGps').textContent=t;}
+
+function onPos(p){
+  if(T.status!=='running')return;
+  var c=p.coords,acc=c.accuracy;
+  setGps('GPS 정확도 ±'+Math.round(acc)+'m · '+(acc<=10?'좋음':acc<=25?'보통':'약함 (신호가 좋아질 때까지 반영 보류)'));
+  if(acc>30)return;
+  var pt={lat:c.latitude,lon:c.longitude,t:p.timestamp};
+  if(T.last){
+    var d=hav(T.last.lat,T.last.lon,pt.lat,pt.lon),dt=(pt.t-T.last.t)/1000;
+    if(dt<=0)return;
+    if(d<Math.max(4,acc*0.4))return;   // GPS 떨림은 무시 (기준점을 유지해 천천히 걸어도 누적됨)
+    if(d/dt>12)return;                 // 비정상적인 순간이동 무시
+    T.distM+=d;
+  }
+  T.last=pt;
+  (T.route=T.route||[]).push([+pt.lat.toFixed(5),+pt.lon.toFixed(5)]);
+  checkLap();saveT();renderStats();updateLiveMap();
+}
+function onErr(e){
+  if(e.code===1){
+    setGps('위치 권한이 꺼져 있어요. 브라우저(설정)에서 이 사이트의 위치를 허용해 주세요.');
+    if(T.status==='running')trPause();
+  }else if(e.code===2){
+    setGps('위치를 확인할 수 없어요. 실내라면 창가나 야외에서 시도해 보세요.');
+  }else{
+    setGps('GPS 신호를 기다리는 중…');
+  }
+}
+function startWatch(){
+  if(!navigator.geolocation){setGps('이 브라우저는 위치 측정을 지원하지 않아요.');return false;}
+  if(watchId==null)watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  return true;
+}
+function stopWatch(){if(watchId!=null){navigator.geolocation.clearWatch(watchId);watchId=null;}}
+function lockScreen(){
+  try{
+    if('wakeLock' in navigator&&!wake){
+      navigator.wakeLock.request('screen').then(function(l){wake=l;l.addEventListener('release',function(){wake=null;});}).catch(function(){});
+    }
+  }catch(e){}
+}
+function unlockScreen(){try{if(wake){wake.release();wake=null;}}catch(e){}}
+function runTick(){clearInterval(tick);tick=setInterval(renderStats,1000);}
+function stopTick(){clearInterval(tick);tick=null;}
+document.addEventListener('visibilitychange',function(){
+  if(document.visibilityState==='visible'&&T.status==='running'){lockScreen();renderStats();}
+});
+
+function trStart(){
+  unlockAudio();
+  if(!startWatch())return;
+  T=freshT();T.type=trType;T.status='running';T.segStart=Date.now();saveT();
+  lockScreen();runTick();setGps('GPS 신호를 찾는 중… (위치 권한을 물어보면 ‘허용’을 눌러 주세요)');
+  cue([880],[120]);speak('운동을 시작합니다.');
+  renderTracker();updateLiveMap();
+}
+function trPause(){
+  T.accMs=elapsed();T.status='paused';T.last=null;saveT();
+  stopWatch();stopTick();unlockScreen();setGps('일시정지됨');
+  cue([600,450],[100]);renderTracker();updateLiveMap();
+}
+function trResume(){
+  unlockAudio();
+  if(!startWatch())return;
+  T.status='running';T.segStart=Date.now();saveT();
+  lockScreen();runTick();setGps('GPS 신호를 찾는 중…');
+  cue([880],[100]);renderTracker();updateLiveMap();
+}
+function trFinish(){
+  T.accMs=elapsed();
+  if(T.distM<10){   // 거의 움직이지 않았다면 저장 단계 없이 바로 처음 화면으로
+    stopWatch();stopTick();unlockScreen();
+    T=freshT();saveT();
+    setGps('이동 거리가 거의 없어서 기록하지 않았어요.');
+    renderTracker();updateLiveMap();return;
+  }
+  T.status='done';T.last=null;saveT();
+  stopWatch();stopTick();unlockScreen();
+  setGps('측정이 끝났어요. 기록으로 저장할까요?');
+  cue([880,660,440],[300,100,300]);
+  speak('운동을 종료합니다. 총 '+(T.distM/1000).toFixed(2)+'킬로미터, '+Math.max(1,Math.round(T.accMs/60000))+'분.');
+  renderTracker();updateLiveMap(true);
+}
+function trSave(){
+  var km=T.distM/1000;
+  if(km<0.01){alert('측정된 거리가 너무 짧아서 저장할 수 없어요. ‘버리기’를 눌러 주세요.');return;}
+  var min=Math.max(0.1,Math.round(T.accMs/60000*10)/10);
+  var w={id:uid(),date:today(),type:T.type,km:Math.round(km*100)/100,min:min};
+  var rt=thin(T.route||[],10);
+  if(rt.length>1)w.route=rt;
+  S.workouts.push(w);
+  save();T=freshT();saveT();setGps('저장했어요 ✓');renderAll();renderTracker();updateLiveMap();
+}
+function trDiscard(){
+  if(!confirm('이번 측정 기록을 버릴까요?'))return;
+  T=freshT();saveT();setGps('');renderTracker();updateLiveMap();
+}
+
+function renderStats(){
+  var el=elapsed(),km=T.distM/1000,kg=latestKg()||60;
+  $('#trTime').textContent=hms(el);
+  $('#trKm').textContent=km.toFixed(2)+' km';
+  $('#trPace').textContent=km>=0.05?pace(km,el/60000)+'/km':'-';
+  $('#trKcal').textContent=Math.round(kg*km*(T.type==='run'?1.0:0.5))+' kcal';
+}
+function renderTracker(){
+  var t=T.status==='idle'?trType:T.type;
+  document.querySelectorAll('#trTypeSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.type===t);});
+  $('#trTypeSeg').classList.toggle('locked',T.status!=='idle');
+  renderStats();
+  if(btnStatus===T.status)return;
+  btnStatus=T.status;
+  var h='';
+  if(T.status==='idle')h='<button class="btn" data-tr="start">▶ 시작</button>';
+  else if(T.status==='running')h='<button class="btn ghost" data-tr="pause">⏸ 일시정지</button><button class="btn stop" data-tr="finish">■ 종료</button>';
+  else if(T.status==='paused')h='<button class="btn" data-tr="resume">▶ 이어가기</button><button class="btn stop" data-tr="finish">■ 종료</button>';
+  else h='<button class="btn" data-tr="save">저장하기</button><button class="btn ghost" data-tr="discard">버리기</button>';
+  $('#trBtns').innerHTML=h;
+}
+$('#trTypeSeg').addEventListener('click',function(e){
+  var b=e.target.closest('button');if(!b||T.status!=='idle')return;
+  trType=b.dataset.type;renderTracker();
+});
+$('#trBtns').addEventListener('click',function(e){
+  var b=e.target.closest('[data-tr]');if(!b)return;
+  ({start:trStart,pause:trPause,resume:trResume,finish:trFinish,save:trSave,discard:trDiscard})[b.dataset.tr]();
+});
+function restoreTracker(){
+  initOpts();
+  T.route=T.route||[];
+  if(T.status!=='idle'&&T.status!=='running'&&T.distM<10){T=freshT();saveT();}
+  if(T.status==='running'){
+    if(startWatch()){lockScreen();runTick();setGps('측정을 이어서 진행 중이에요…');}
+    else{T.accMs=elapsed();T.status='paused';}
+  }else if(T.status==='paused'){setGps('일시정지됨');}
+  else if(T.status==='done'){setGps('측정이 끝났어요. 기록으로 저장할까요?');}
+  renderTracker();updateLiveMap(T.status==='done');
+}
+
+/* ---------- 홈 화면 추가(PWA) ---------- */
+var deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault();deferredPrompt=e;$('#btnInstall').hidden=false;
+});
+$('#btnInstall').addEventListener('click',function(){
+  if(!deferredPrompt)return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(function(){deferredPrompt=null;$('#btnInstall').hidden=true;});
+});
+window.addEventListener('appinstalled',function(){$('#btnInstall').hidden=true;});
+if((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone){
+  $('#installInfo').textContent='이미 홈 화면 앱으로 실행 중이에요 ✓';
+}
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+  window.addEventListener('load',function(){
+    try{navigator.serviceWorker.register('sw.js').catch(function(){});}catch(e){}
+  });
+}
+
+/* ---------- 시작 ---------- */
+function fillProfile(){
+  $('#pHeight').value=S.profile.height||'';
+  $('#pGoal').value=S.profile.goal!=null?S.profile.goal:'';
+}
+(function init(){
+  var d=new Date();
+  $('#todayLabel').textContent=d.getFullYear()+'년 '+(d.getMonth()+1)+'월 '+d.getDate()+'일 ('+DOW[d.getDay()]+')';
+  $('#wDate').value=today();syncDate($('#wDate'));
+  fillProfile();renderAll();restoreTracker();
+})();
+})();
+</script>
+</body>
+</html>
